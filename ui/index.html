@@ -282,7 +282,7 @@ function caseView(c){
   const unans=c['답하지 못한 하위 질문']||[];
   const fs=(c['확인할 사실']&&c['확인할 사실'].length)?c['확인할 사실']:facts(c);
   return `<span class="state">${rt?'시험 초안':'초안. 책임변호사 확인 전'}</span>${c.방식&&!rt?`<span class="mode">${c.방식==='에이전트'?'에이전트 방식':'검색 방식'}</span>`:''}<h1>${tx(c.질문)}</h1>
-  <details class="steps"><summary>검토 ${steps.length}단계${tk.입력?`, 토큰 입력 ${tok(tk.입력)} 출력 ${tok(tk.출력||0)}`:''}</summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+  <details class="steps"><summary>검토 ${steps.length}단계</summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
   ${traceHtml}${rtHtml}${warn}${dk?deadlineBox(dk):''}<div>${opts}</div>
   ${caughtHtml}
   ${unans.length?`<details class="more"><summary>판례만으로 답하지 못한 부분 ${unans.length}개</summary><ul>${unans.map(d=>`<li>${tx(d)}</li>`).join('')}</ul></details>`:''}
