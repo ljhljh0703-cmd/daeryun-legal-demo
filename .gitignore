@@ -1,0 +1,11 @@
+.law_oc
+.anthropic_key
+__pycache__/
+data/raw/
+data/candidates.json
+data/failed.json
+data/corpus*
+data/vec_e5s*.npz
+data/live_runs.jsonl
+data/requests.jsonl
+*.bak

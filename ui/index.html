@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판례 대조</title>
+<meta name="claude:search" content="이혼과 재산분할 질문에 대해 판례 근거를 단 선택지 초안을 보여 주는 변호사용 검토 화면. 선택지 옆 사건번호를 누르면 판결요지 원문이 형광펜 표시와 함께 오른쪽에 열린다. 재산분할 청구 기한 계산기와 의뢰인에게 확인할 사실 목록이 붙어 있다. 검색 답변과 출처 패널 형태의 법률 리서치 도구.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&display=swap">
+<style>
+/* 화면 뼈대: 검색 답변 + 출처 패널. 판결 원문은 명조, 인용 구간은 형광펜. 경고만 인주색. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15181d);--rail:light-dark(#f5f6f8,#1b1f25);--ink:light-dark(#1b1f27,#e8eaee);--mute:light-dark(#626b78,#9aa3af);
+--rule:light-dark(#e4e7ec,#2c323b);--chip:light-dark(#eef1f5,#262b33);--chip2:light-dark(#dde2ea,#333a44);
+--seal:light-dark(#b4262f,#f0757c);--sealbg:light-dark(#fbeeee,#2e1d1f);--mark:light-dark(#ffe58a,rgba(255,214,64,.3));--ok:light-dark(#2f6b4f,#7cc3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.serif{font-family:"Noto Serif KR","Apple Myungjo",serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:260px minmax(0,1fr) 0;min-height:100vh;transition:grid-template-columns .22s ease}
+.app.open{grid-template-columns:260px minmax(0,1fr) 480px}
+@media(max-width:1279px) and (min-width:861px){.app.open{grid-template-columns:260px minmax(0,1fr) 0}.app.open .panel{position:fixed;top:0;right:0;bottom:0;width:min(480px,62vw);z-index:20;box-shadow:-12px 0 32px rgba(0,0,0,.14)}.pin{width:auto}}
+.rail{background:var(--rail);border-right:1px solid var(--rule);padding:20px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:700;font-size:17px;padding:4px 10px 14px}
+.case{all:unset;cursor:pointer;display:block;padding:10px;border-radius:8px;font-size:14px;line-height:1.45}
+.case:hover{background:var(--chip)}
+.case[aria-current=true]{background:var(--chip2)}
+.case .q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.case .s{font-size:13px;color:var(--mute);margin-top:2px}
+.case .s.no{color:var(--seal)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#ask[hidden]{display:none}
+.modes{display:flex;gap:14px;font-size:14px;color:var(--mute)}.modes label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.mode{display:inline-block;margin-left:8px;font-size:12px;color:var(--mute);border:1px solid var(--rule);border-radius:999px;padding:2px 8px;vertical-align:middle}
+ol.trace{margin:8px 0 4px;padding-left:22px;font-size:14px;color:var(--mute);display:grid;gap:4px}ol.trace b{color:var(--ink);font-weight:600}
+#ask{padding:0 4px 12px;margin-bottom:8px;border-bottom:1px solid var(--rule);display:grid;gap:8px}
+#ask textarea{font:inherit;font-size:16px;line-height:1.5;padding:10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical;width:100%}
+#ask .btn{justify-self:start;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#ask .btn[disabled]{opacity:.5;cursor:default}
+.askm{font-size:13px;color:var(--mute)}
+.src{margin-top:auto;font-size:13px;color:var(--mute);padding:14px 10px 0}
+@media(max-width:860px){#ask{display:none}.app,.app.open{grid-template-columns:minmax(0,1fr)}
+.rail{position:static;height:auto;flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;border-right:0;border-bottom:1px solid var(--rule);padding:12px}
+.brand,.src{display:none}#cases{display:flex;gap:8px}.case{flex:none;width:240px;scroll-snap-align:start;background:var(--bg)}}
+</style>
+<div class="app" id="app">
+<nav class="rail" id="rail" aria-label="사건 목록">
+  <div class="brand">판례 대조</div>
+  <form id="ask" hidden><label for="askq" class="sr">새 질문</label><textarea id="askq" rows="3" maxlength="600" placeholder="의뢰인 질문을 붙여 넣으세요"></textarea><div class="modes" role="radiogroup" aria-label="방식"><label><input type="radio" name="mode" value="검색" checked> 검색</label><label><input type="radio" name="mode" value="에이전트"> 에이전트</label></div><button class="btn" id="askb">검토 시작</button><div class="askm" id="askm" aria-live="polite"></div></form>
+  <div id="cases"></div>
+  <div class="src" id="src"></div>
+</nav>
+
+<style>
+main{padding:40px clamp(16px,5vw,64px) 96px}
+.col{max-width:680px;margin:0 auto}
+.state{display:inline-block;font-size:13px;font-weight:600;color:var(--seal);border:1px solid currentColor;border-radius:999px;padding:2px 10px}
+h1{font-size:clamp(20px,2vw,23px);line-height:1.5;font-weight:650;margin:14px 0 18px;text-wrap:pretty}
+details.steps{font-size:14px;color:var(--mute);border-block:1px solid var(--rule);padding:10px 0}
+details.steps summary{cursor:pointer;list-style:none}
+details.steps summary::before{content:"▸ ";}
+details.steps[open] summary::before{content:"▾ ";}
+details.steps ol{margin:10px 0 2px;padding-left:22px}
+.warn{background:var(--sealbg);border-left:3px solid var(--seal);padding:12px 16px;margin:20px 0;border-radius:0 8px 8px 0;font-size:15px}
+.warn b{color:var(--seal)}
+.cn{all:unset;cursor:pointer;display:inline-block;font-size:13px;font-weight:600;background:var(--chip);border-radius:6px;padding:1px 8px;margin:0 2px;line-height:1.7;vertical-align:1px}
+.cn:hover,.cn[aria-pressed=true]{background:var(--chip2)}
+.cn.old{color:var(--seal);text-decoration:line-through;text-decoration-thickness:1px}
+.cn.cut{opacity:.7}
+.tip{position:absolute;left:0;top:calc(100% + 6px);width:min(360px,80vw);background:var(--bg);border:1px solid var(--rule);box-shadow:0 8px 24px rgba(0,0,0,.12);border-radius:8px;padding:10px 12px;font-weight:400;font-size:14px;line-height:1.6;z-index:5;white-space:normal;display:none}
+.cnw{position:relative;display:inline-block}
+.cnw:hover .tip,.cnw:has(.cn:focus-visible) .tip{display:block}
+.cnw:has(.cn[aria-pressed=true]) .tip{display:none}
+</style>
+<main id="main"><div class="col" id="col"></div></main>
+
+<style>
+.panel{border-left:1px solid var(--rule);background:var(--bg);overflow:hidden}
+.pin{position:sticky;top:0;height:100vh;overflow:auto;padding:0 28px 64px;width:480px}
+.phead{position:sticky;top:0;background:var(--bg);padding:22px 0 12px;margin-bottom:4px;border-bottom:1px solid var(--rule);display:flex;gap:12px;align-items:flex-start;z-index:2}
+.phead>div{flex:1}
+.x{all:unset;cursor:pointer;font-size:22px;line-height:44px;width:44px;height:44px;text-align:center;margin:-8px -12px 0 0;border-radius:8px;flex:none}
+.x:hover{background:var(--chip)}
+.pno{font-size:24px;font-weight:700}
+.pmeta{color:var(--mute);font-size:14px;margin-top:2px}
+.pold{background:var(--sealbg);color:var(--seal);font-size:14px;padding:8px 12px;border-radius:6px;margin-bottom:16px}
+.ph{font-size:13px;color:var(--mute);margin:20px 0 6px;font-weight:600}
+.ptext{font-size:15.5px;line-height:1.95;white-space:pre-wrap}
+mark{background:var(--mark);color:inherit;padding:1px 0;border-radius:2px}
+.plink{display:inline-block;margin-top:20px;font-size:14px;color:var(--ink)}
+@media(max-width:860px){.panel{position:fixed;inset:0;z-index:20;display:none;border:0}.app.open .panel{display:block}.pin{width:auto;padding:0 20px 48px}.cn{padding:0 12px;margin:2px;min-height:44px;line-height:44px}}
+</style>
+<aside class="panel" id="panel" aria-label="판결 원문"><div class="pin" id="pin"></div></aside>
+</div>
+
+<style>
+.opt{padding:22px 0;border-bottom:1px solid var(--rule)}
+.opt:first-of-type{padding-top:8px}
+.ot{font-size:17.5px;font-weight:650;line-height:1.55}
+.risk{font-size:14.5px;color:var(--mute);margin-top:8px}
+.risk.red{color:var(--seal)}
+details.more{margin-top:18px;font-size:15px}
+details.more summary{cursor:pointer;color:var(--mute);padding:6px 0}
+details.more li{margin:8px 0}
+.why{display:block;font-size:13.5px;color:var(--mute)}
+.q{font-size:14px;color:var(--mute)}
+.sec{margin-top:36px}
+.sec h2{font-size:15px;font-weight:700;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sec h2 span{font-weight:400;color:var(--mute);font-size:14px}
+.chk{list-style:none;padding:0;margin:0}
+.chk label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer;font-size:15px}
+.chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--ink);flex:none}
+.chk input:checked+span{color:var(--mute);text-decoration:line-through}
+.btn{all:unset;cursor:pointer;font-size:14px;font-weight:600;border:1px solid var(--rule);border-radius:8px;padding:8px 14px;min-height:28px}
+.btn:hover{background:var(--chip)}
+</style>
+
+<style>
+.dl{border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin:20px 0}
+.dlh{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.dlh b{font-size:15px}
+.dlh span{font-size:14px;color:var(--mute)}
+.dlrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;margin-top:14px;align-items:end}
+.dlin label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.dlin input[type=date]{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.seg{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.seg label{font-size:14px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.res{min-height:72px}
+.big{font-size:clamp(24px,3vw,30px);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.dd{font-size:14px;font-weight:600;margin-top:4px}
+.dd.late{color:var(--seal)}
+.trail{font-size:13.5px;color:var(--mute);margin-top:12px;line-height:1.8}
+.law{border-bottom:1px dotted var(--mute);cursor:help}
+.hint{color:var(--mute);font-size:14.5px}
+@media(max-width:600px){.dlrow{grid-template-columns:minmax(0,1fr)}}
+.hold h1{margin-bottom:8px}
+.hold p{color:var(--mute);margin:0 0 20px}
+.rt{margin:20px 0}.rt table{width:100%;border-collapse:collapse;font-size:14.5px}.rt th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--rule)}.rt td{padding:9px 8px;border-bottom:1px solid var(--rule);vertical-align:top}.rt td.ok{color:var(--ok);font-weight:600}.rt .why{font-weight:400}
+.ho{border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin:20px 0}
+.hoh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hos{margin:10px 0 0!important;color:var(--ink)!important}
+.hos.red{color:var(--seal)!important}
+</style>
+
+<script src="demo-data.js"></script>
+<script>
+{
+const D=window.DEMO||{사건:[],판결:{}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tx=s=>esc(String(s??'').replace(/\s*·\s*/g,', '));
+const $=id=>document.getElementById(id);
+const norm=s=>String(s||'').replace(/\s/g,'');
+const LAWS={
+"839의2③":["민법 제839조의2 제3항","재산분할청구권은 이혼한 날부터 2년을 경과한 때에는 소멸한다."],
+"157":["제157조","기간의 초일은 산입하지 아니한다."],
+"160②":["제160조 제2항","최후의 연에서 그 기산일에 해당한 날의 전일로 기간이 만료한다."],
+"160③":["제160조 제3항","최종의 월에 해당일이 없는 때에는 그 월의 말일로 기간이 만료한다."],
+"161":["제161조","기간의 말일이 토요일 또는 공휴일에 해당한 때에는 기간은 그 익일로 만료한다."],
+"1019①":["민법 제1019조 제1항","상속인은 상속개시있음을 안 날로부터 3월내에 단순승인이나 한정승인 또는 포기를 할 수 있다. 그러나 그 기간은 이해관계인 또는 검사의 청구에 의하여 가정법원이 이를 연장할 수 있다."],
+"1019③":["민법 제1019조 제3항","제1항에도 불구하고 상속인은 상속채무가 상속재산을 초과하는 사실(이하 이 조에서 \"상속채무 초과사실\"이라 한다)을 중대한 과실 없이 제1항의 기간 내에 알지 못하고 단순승인(제1026조제1호 및 제2호에 따라 단순승인한 것으로 보는 경우를 포함한다. 이하 이 조에서 같다)을 한 경우에는 그 사실을 안 날부터 3개월 내에 한정승인을 할 수 있다."]};
+const lt=k=>`<span class="law" tabindex="0" title="${esc(LAWS[k][1])}">${LAWS[k][0]}</span>`;
+// 평일에 걸리는 공휴일과 대체공휴일. 2026, 2027 월력요항, 2028 현행 규정 계산값
+const HOL=new Set(("2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-03-02 2026-05-01 2026-05-05 2026-05-25 2026-06-03 2026-07-17 2026-08-17 2026-09-24 2026-09-25 2026-10-05 2026-10-09 2026-12-25 "+
+"2027-01-01 2027-02-08 2027-02-09 2027-03-01 2027-05-03 2027-05-05 2027-05-13 2027-07-19 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-04 2027-10-11 2027-12-27 "+
+"2028-01-26 2028-01-27 2028-01-28 2028-03-01 2028-04-12 2028-05-01 2028-05-02 2028-05-05 2028-06-06 2028-07-17 2028-08-15 2028-10-02 2028-10-03 2028-10-04 2028-10-05 2028-10-09 2028-12-25").split(' '));
+const HMIN=new Date(2026,0,1),HMAX=new Date(2028,11,31);
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const WD='일월화수목금토';
+const kd=d=>`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const fmtDate=s=>s&&s.length===8?`${s.slice(0,4)}.${+s.slice(4,6)}.${+s.slice(6)}.`:s||'';
+const won=n=>n>=1000?(Math.round(n/100)/10).toLocaleString('ko-KR')+'천':String(n);
+const tok=n=>n>=10000?(Math.round(n/1000)/10)+'만':won(n);
+
+function period(base,months){
+  const st=add(base,1),tm=st.getMonth()+months,y=st.getFullYear()+Math.floor(tm/12),m=tm%12;
+  const last=new Date(y,m+1,0).getDate();let end,rule;
+  if(st.getDate()>last){end=new Date(y,m,last);rule='160③'}else{end=add(new Date(y,m,st.getDate()),-1);rule='160②'}
+  const cal=end;let e=end,rolled=false;
+  while(e.getDay()===0||e.getDay()===6||HOL.has(ymd(e))){e=add(e,1);rolled=true}
+  return{st,cal,end:e,rule,rolled,known:cal>=HMIN&&e<=HMAX};
+}
+const KIND={"재산분할":"839","상속 승인 포기":"1019"};
+function deadlineBox(kind){
+  const inh=kind==='1019';
+  return `<section class="dl" id="dl" data-kind="${kind}">
+  <div class="dlh"><b>${inh?'상속 승인, 포기 기한':'재산분할 청구 기한'}</b><span>${inh?lt('1019①')+' 3개월':lt('839의2③')+' 2년'}</span></div>
+  <div class="dlrow"><div class="dlin">
+    <label for="dld" id="dllab">${inh?'상속 개시를 안 날':'이혼 신고일'}</label>
+    <input type="date" id="dld" lang="ko">
+    ${inh?'':`<div class="seg" role="radiogroup" aria-label="이혼 종류"><label><input type="radio" name="kind" value="협의" checked>협의이혼</label><label><input type="radio" name="kind" value="재판">재판상 이혼, 조정, 화해</label></div>`}
+  </div><div class="res" id="dlres" aria-live="polite"></div></div>
+  <div class="trail" id="dltrail"></div>
+  ${inh?`<div class="trail">빚이 많은 걸 늦게 안 경우 ${lt('1019③')}: 그 사실을 안 날부터 3개월 안에 한정승인. 상속재산을 처분하면 단순승인으로 보는 경우가 있음(제1026조). 가정법원이 기간을 연장할 수 있음(${lt('1019①')} 단서)</div>`:''}
+  </section>`;
+}
+function calc(){
+  const box=$('dl');if(!box)return;const v=$('dld').value;const inh=box.dataset.kind==='1019';
+  const empty=`<div class="hint">${esc($('dllab').textContent)}을 넣으면 만료일이 나옵니다.</div>`;
+  if(!v){$('dlres').innerHTML=empty;$('dltrail').innerHTML='';return}
+  const [y,m,d]=v.split('-').map(Number);const r=period(new Date(y,m-1,d),inh?3:24);
+  const now=new Date(),t=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const left=Math.round((r.end-t)/864e5);
+  if(!r.known){
+    $('dlres').innerHTML=`<div class="big" style="font-size:20px">${kd(r.cal)} 전후</div><div class="dd late">공휴일 표 밖. 달력 확인 필요</div>`;
+  }else{
+    $('dlres').innerHTML=`<div class="big">${kd(r.end)}</div><div class="dd ${left<0?'late':''}">${left<0?`기간 지남, ${-left}일 전 만료`:left===0?'오늘 만료':`${left}일 남음`}</div>`;
+  }
+  $('dltrail').innerHTML=`기산일 ${kd(r.st)} ${lt('157')}<br>달력상 만료일 ${kd(r.cal)} ${lt(r.rule)}`+
+   (r.known&&r.rolled?`<br>토요일, 일요일, 공휴일이라 ${kd(r.end)}로 ${lt('161')}`:'')+
+   (r.known&&r.end.getFullYear()===2028?'<br>2028년 공휴일은 공식 발표 전 계산값':'');
+}
+
+const J=no=>D.판결[norm(no)]||D.판결[no];
+let tipN=0;
+function chip(no,quote,cls=''){
+  const id='tip'+(++tipN);
+  return `<span class="cnw"><button class="cn ${cls}" data-no="${esc(no)}" aria-pressed="false"${quote?` aria-describedby="${id}"`:''}>${esc(no)}</button>${quote?`<span class="tip serif" role="tooltip" id="${id}">${esc(quote)}</span>`:''}</span>`;
+}
+function group(cites){ // 같은 판결 인용은 칩 하나로
+  const m=new Map();for(const g of cites){const k=norm(g.사건번호);if(!m.has(k))m.set(k,{no:g.사건번호,q:[]});m.get(k).q.push(g.원문||g.인용)}
+  return [...m.values()];
+}
+function similar(a,b){a=norm(a);b=norm(b);if(a.includes(b)||b.includes(a))return true;
+  const g=s=>new Set([...Array(Math.max(0,s.length-1))].map((_,i)=>s.slice(i,i+2)));const A=g(a),B=g(b);let n=0;for(const x of A)if(B.has(x))n++;return n/Math.min(A.size,B.size||1)>0.62}
+function facts(c){
+  const out=[];const known=(c.쟁점분해?.처지||{})['질문자 위치'];
+  const all=[...(c.쟁점분해?.쟁점||[]).flatMap(i=>i['확인할 사실']||[]),...(c.선택지||[]).flatMap(o=>o['더 물어볼 사실']||[])];
+  for(const f of all){if(known&&known!=='불명'&&/청구하려는 쪽인지/.test(f))continue;if(!out.some(o=>similar(o,f)))out.push(f)}
+  return out;
+}
+function handoff(c){const h=c.넘김;if(!h||!h.분야)return '';
+  const fs=h['확인할 사실']||[];
+  return `<section class="ho"><div class="hoh"><b>${esc(h.분야)} 담당으로 넘길 메모</b><button class="btn" id="hocopy">메모 복사</button></div>
+  <p class="hos">${tx(h.요약)}</p>${h['급한 점']?`<p class="hos red">급한 점: ${tx(h['급한 점'])}</p>`:''}
+  ${fs.length?`<div class="ph" style="margin-top:14px">첫 상담에서 물을 사실</div><ul class="chk" id="chk">${fs.map(li).join('')}</ul><span id="cnt" hidden></span>`:''}</section>`}
+const li=(f,i)=>`<li><label><input type="checkbox"><span>${tx(f)}</span></label></li>`;
+function caseView(c){
+  const dk=KIND[c.쟁점분해?.기한?.종류];
+  if(c.결과==='판단유보'){
+    return `<div class="hold"><span class="state" style="color:var(--mute)">${dk?'변호사 확인 필요':'다루지 않음'}</span><h1>${tx(c.질문)}</h1>
+    <p>${esc(c.사유)}.</p>${dk?deadlineBox(dk):''}${handoff(c)}</div>`;
+  }
+  const dropped=c['내린 선택지']||[],blocked=c['막은 인용']||[],cut=(c.선택지||[]).flatMap(o=>(o['뺀 근거']||[]).map(g=>({...g,선택지:o.선택지})));
+  const oldv=(c['옛 법리 검사']?.판정)||[];
+  const tk=c.토큰||{};
+  const hid=c['가린 정보']||{};const hidN=Object.values(hid).reduce((a,b)=>a+b,0);
+  const steps=hidN?[`개인정보 ${hidN}건 가림(${Object.keys(hid).join(', ')})`]:[];
+  steps.push(
+   `쟁점 ${c.쟁점분해?.쟁점?.length||1}개로 나눔`,
+   c.방식==='에이전트'?`에이전트가 도구를 ${(c['에이전트 단계']||[]).length}번 써서 판결 ${(c.후보||[]).length}건 고름`:`저장 판례 ${D['저장 판례 수']}건에서 ${c.방식==='글자'?'글자 검색으로':'글자 검색과 벡터 검색으로'} 후보 ${(c.후보||[]).length}건`,
+   `초안 선택지 ${(c.선택지||[]).length+dropped.length}개`,
+   `인용 ${c['초안 인용 수']??0}건 원문 대조, 막은 인용 ${blocked.length}건`);
+  if(oldv.length)steps.push(`변경 판례 ${new Set(oldv.map(v=>v['변경한 판결'])).size}건과 대조, 옛 법리 따른 문장 ${oldv.filter(v=>v.확인).length}건`);
+  steps.push(`근거별 뒷받침, 신분 판정, 뺀 근거 ${cut.length}건`);
+  const TL={search_cases:'판례 검색',read_case:'판결 읽기',related_cases:'참조판례 보기',read_law:'조문 보기',finish:'조사 끝'};
+  const trace=(c['에이전트 단계']||[]).map(t=>{const i=t.입력||{};const arg=t.도구==='search_cases'?`「${esc(i.query||'')}」 ${t['결과 수']}건`:t.도구==='read_law'?esc(`${i.law||''} 제${i.article||''}조`):t.도구==='finish'?`판결 ${i['고른 수']}건 고름`:chip(i.case_no||'');return `<li><b>${TL[t.도구]||esc(t.도구)}</b> ${arg}</li>`}).join('');
+  const miss=c['에이전트가 못 찾은 쟁점']||[];
+  const traceHtml=trace?`<details class="more"><summary>에이전트 조사 과정 ${(c['에이전트 단계']||[]).length}걸음${c.시간?`, ${c.시간}초`:''}</summary><ol class="trace">${trace}</ol>${miss.length?`<p class="why">못 찾은 쟁점: ${miss.map(tx).join(' / ')}</p>`:''}</details>`:'';
+  const rt=c['적대 시험'];
+  const rtHtml=rt?`<section class="rt"><div class="ph">심어 둔 오류와 결과, 질문 ${rt['질문 수']||1}개로 각 ${rt.반복}회 ${rt.같음?'모두 같은 결과':'결과 다름'}</div><table class="stack"><thead><tr><th>심은 오류</th><th>막는 장치</th><th>결과</th></tr></thead><tbody>${rt.표.map(x=>`<tr><td>${esc(x['심은 오류'])}</td><td>${esc(x['막을 장치'])}</td><td class="${x.결과==='막음'?'ok':''}">${esc(x.결과)}${x.횟수?` ${x.같음}/${x.횟수}`:''}${x.사유?`<span class="why">${esc(x.사유)}</span>`:''}</td></tr>`).join('')}</tbody></table></section>`:'';
+  const overBy=[...new Set((c.주의판례||[]).flatMap(w=>w['변경한 판결']))];
+  const warn=(c.주의판례||[]).length?`<div class="warn"><b>판례 변경 주의</b><br>${c.주의판례.map(w=>chip(w.사건번호,'','old')).join(' ')} 법리는 ${overBy.map(n=>chip(n)).join(' ')}에서 변경됐습니다. 옛 판결 문장은 근거로 쓰지 않습니다.</div>`:'';
+  const opts=(c.선택지||[]).map(o=>`<article class="opt"><div class="ot">${tx(o.선택지)} ${group(o.근거).map(g=>chip(g.no,g.q.join(' / '))).join('')}</div>
+    ${o['불리하게 쓰일 수 있는 점']?`<div class="risk">상대 쪽 반론: ${tx(o['불리하게 쓰일 수 있는 점'])}</div>`:''}
+    ${[...new Map((o.근거||[]).filter(x=>x.주의).map(x=>[x.사건번호,x])).values()].map(x=>`<div class="risk">${chip(x.사건번호)} 다른 쟁점 일부가 변경된 판결입니다. 인용한 부분은 변경되지 않았습니다.</div>`).join('')}
+    ${(o.경고||[]).map(w=>/[.다]$/.test(w)?w:w.replace(/([.다])\s[^.]*$/,'$1')).map(w=>`<div class="risk red">${tx(w.replace(/^불리하게 쓰일 수 있는 점: (\S+)이 변경한 옛 법리와 같은 내용$/,'이 반론은 $1으로 변경되기 전 법리입니다'))}</div>`).join('')}</article>`).join('');
+  const caught=dropped.length+blocked.length+cut.length;
+  const caughtHtml=caught?`<details class="more"><summary>검사에서 뺀 것 ${caught}건</summary><ul>
+    ${blocked.map(b=>`<li>${chip(b.사건번호,'','cut')} 인용 막음<span class="why">${esc(b.이유)}</span><span class="q serif">${esc(b.인용)}</span></li>`).join('')}
+    ${cut.map(g=>`<li>${chip(g.사건번호,g.인용,'cut')} 근거에서 뺌<span class="why">${esc(g.이유)}${g['판정 이유']?'. '+tx(g['판정 이유']):''}</span></li>`).join('')}
+    ${dropped.map(d=>{const m=d.match(/^(.*) \(([^()]*)\)$/);return `<li>선택지 내림: ${tx(m?m[1]:d)}${m?`<span class="why">${esc(m[2])}</span>`:''}</li>`}).join('')}
+  </ul></details>`:'';
+  const unans=c['답하지 못한 하위 질문']||[];
+  const fs=(c['확인할 사실']&&c['확인할 사실'].length)?c['확인할 사실']:facts(c);
+  return `<span class="state">${rt?'시험 초안':'초안. 책임변호사 확인 전'}</span>${c.방식&&!rt?`<span class="mode">${c.방식==='에이전트'?'에이전트 방식':'검색 방식'}</span>`:''}<h1>${tx(c.질문)}</h1>
+  <details class="steps"><summary>검토 ${steps.length}단계${tk.입력?`, 토큰 입력 ${tok(tk.입력)} 출력 ${tok(tk.출력||0)}`:''}</summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+  ${traceHtml}${rtHtml}${warn}${dk?deadlineBox(dk):''}<div>${opts}</div>
+  ${caughtHtml}
+  ${unans.length?`<details class="more"><summary>판례만으로 답하지 못한 부분 ${unans.length}개</summary><ul>${unans.map(d=>`<li>${tx(d)}</li>`).join('')}</ul></details>`:''}
+  ${fs.length?`<section class="sec"><h2>의뢰인에게 확인할 사실 <span id="cnt">0/${fs.length}</span></h2><ul class="chk" id="chk">${fs.slice(0,6).map(li).join('')}${fs.length>6?`<li><details class="more"><summary>나머지 ${fs.length-6}개</summary><ul class="chk">${fs.slice(6).map(li).join('')}</ul></details></li>`:''}</ul><div style="margin-top:12px"><button class="btn" id="copy">목록 복사</button></div></section>`:''}`;
+}
+
+function highlight(text,ranges){
+  ranges=[...ranges].sort((a,b)=>a[0]-b[0]);let out='',p=0;
+  for(const[s,e]of ranges){if(s<p)continue;out+=esc(text.slice(p,s))+'<mark>'+esc(text.slice(s,e))+'</mark>';p=e}
+  return out+esc(text.slice(p));
+}
+let lastChip=null;
+function openDoc(no,from){
+  const j=J(no);if(!j)return;
+  const cur=D.사건.find(c=>c.id===state.id)||{};
+  const overruled=(cur.주의판례||[]).find(w=>norm(w.사건번호)===norm(no));
+  const r={판결요지:[],판시사항:[]},body=[];
+  for(const q of j.인용){const w=q.위치;if(!w)continue;if(w.칸==='본문')body.push(w);else r[w.칸].push([w.시작,w.끝])}
+  $('pin').innerHTML=`<div class="phead"><div><div class="pno" id="pno" tabindex="-1">${esc(j.사건번호)}</div>
+  <div class="pmeta">${esc(j.법원)} ${esc(fmtDate(j.선고일자))} ${esc(j.선고||'')} ${esc(j.판결유형||'')}<br>${esc(j.사건명)}</div></div>
+  <button class="x" id="close" aria-label="원문 닫기">×</button></div>
+  ${overruled?`<div class="pold">${overruled['변경한 판결'].map(esc).join(', ')}에서 변경된 판결</div>`:''}
+  ${j.판결요지?`<div class="ph">판결요지</div><div class="ptext serif">${highlight(j.판결요지,r.판결요지)}</div>`:''}
+  ${body.map(b=>`<div class="ph">판결 본문 일부</div><div class="ptext serif">…${esc(b.앞)}<mark>${esc(b.인용)}</mark>${esc(b.뒤)}…</div>`).join('')}
+  ${j.판시사항?`<details class="more"><summary>판시사항</summary><div class="ptext serif">${highlight(j.판시사항,r.판시사항)}</div></details>`:''}
+  ${j.id?`<a class="plink" href="https://www.law.go.kr/LSW/precInfoP.do?precSeq=${encodeURIComponent(j.id)}" target="_blank" rel="noopener">국가법령정보센터에서 열기</a>`:''}`;
+  $('app').classList.add('open');state.doc=no;lastChip=from||null;
+  const pn=$('panel');if(window.innerWidth<=1279){pn.setAttribute('role','dialog');pn.setAttribute('aria-modal','true')}else{pn.removeAttribute('role');pn.removeAttribute('aria-modal')}
+  document.querySelectorAll('.cn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.no===no));
+  $('close').onclick=closeDoc;const p=$('pin');p.scrollTop=0;$('pno').focus({preventScroll:true});
+  const m=p.querySelector('mark');if(m)setTimeout(()=>{const head=p.querySelector('.phead').offsetHeight;p.scrollTo({top:p.scrollTop+m.getBoundingClientRect().top-p.getBoundingClientRect().top-head-24,behavior:'smooth'})},240);
+}
+function closeDoc(){$('app').classList.remove('open');state.doc=null;document.querySelectorAll('.cn').forEach(b=>b.setAttribute('aria-pressed','false'));if(lastChip&&document.body.contains(lastChip))lastChip.focus();lastChip=null}
+
+const state={id:null,doc:null};
+function show(id){
+  const c=D.사건.find(x=>x.id===id)||D.사건[0];if(!c)return;state.id=c.id;if(state.doc)closeDoc();
+  $('col').innerHTML=caseView(c);
+  document.querySelectorAll('.case').forEach(b=>{const on=b.dataset.id===c.id;b.setAttribute('aria-current',on);if(on&&window.innerWidth<=860)b.scrollIntoView({inline:'nearest',block:'nearest'})});
+  if(location.hash!=='#'+c.id.toLowerCase())history.replaceState(null,'','#'+c.id.toLowerCase());
+  if($('dld')){$('dld').oninput=calc;document.querySelectorAll('input[name=kind]').forEach(r=>r.onchange=()=>{$('dllab').textContent=r.value==='협의'?'이혼 신고일':'확정일, 조정이나 화해 성립일';calc()});calc()}
+  const chk=$('chk');if(chk){const upd=()=>{const a=chk.querySelectorAll('input'),n=[...a].filter(x=>x.checked).length;$('cnt').textContent=`${n}/${a.length}`};chk.onchange=upd;
+    if($('copy'))$('copy').onclick=async()=>{const t=[...chk.querySelectorAll('span')].map(s=>'- '+s.textContent).join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='복사됨'}catch(e){$('copy').textContent='복사 안 됨'}setTimeout(()=>$('copy').textContent='목록 복사',1600)}}
+  const hc=$('hocopy');if(hc){const c2=c;hc.onclick=async()=>{const h=c2.넘김;const t=[`[${h.분야} 담당 넘김] ${h.요약}`,h['급한 점']?`급한 점: ${h['급한 점']}`:'',`원문 질문: ${c2.질문}`,...(h['확인할 사실']||[]).map(x=>'- '+x)].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(t);hc.textContent='복사됨'}catch(e){hc.textContent='복사 안 됨'}setTimeout(()=>hc.textContent='메모 복사',1600)}}
+  window.scrollTo(0,0);
+}
+
+const status=c=>(c.방식==='에이전트'?'에이전트, ':'')+(c['적대 시험']?`시험: 심은 오류 ${c['적대 시험'].표.filter(x=>x['심은 오류'].startsWith('없음')===false).length}개 중 ${c['적대 시험'].표.filter(x=>x.결과!=='통과'&&!x['심은 오류'].startsWith('없음')).length}개 막음`:c.결과==='판단유보'?(c.넘김?.분야?`${c.넘김.분야} 담당으로 넘김`:KIND[c.쟁점분해?.기한?.종류]?'기한만 안내':'다루지 않음'):`선택지 ${(c.선택지||[]).length}개${(c['내린 선택지']||[]).length?`, 내린 선택지 ${c['내린 선택지'].length}`:''}`);
+renderList();
+$('src').textContent=`판례 ${D['저장 판례 수']}건, 법제처 공동활용 API. 인용은 코드로 원문 대조, 뒷받침과 신분은 모델 판정. 공휴일 2026~2028 반영(2028은 계산값).`;
+$('cases').onclick=e=>{const b=e.target.closest('.case');if(b)show(b.dataset.id)};
+$('col').onclick=e=>{const b=e.target.closest('.cn');if(!b)return;state.doc===b.dataset.no?closeDoc():openDoc(b.dataset.no,b)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.doc)closeDoc();
+  if(e.key==='Tab'&&state.doc&&$('panel').getAttribute('aria-modal')==='true'){const f=[...$('panel').querySelectorAll('button,a[href],summary,[tabindex="-1"]')];if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(!$('panel').contains(document.activeElement)){e.preventDefault();a.focus()}else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
+function renderList(){$('cases').innerHTML=D.사건.map(c=>`<button class="case" data-id="${esc(c.id)}"><div class="q">${tx(c.질문)}</div><div class="s ${c.결과==='판단유보'?'no':''}">${esc(status(c))}</div></button>`).join('')}
+async function live(){
+  if(!/^https?:$/.test(location.protocol))return;
+  try{const r=await fetch('/api/ping');if(!r.ok)return}catch(e){return}
+  const f=$('ask');f.hidden=false;
+  f.onsubmit=async e=>{e.preventDefault();const q=$('askq').value.trim();if(q.length<5){$('askm').textContent='질문을 5자 이상 넣어 주세요.';return}
+    $('askb').disabled=true;const t0=Date.now();
+    const tick=setInterval(()=>{$('askm').textContent=`검토 중 ${Math.round((Date.now()-t0)/1000)}초`},500);
+    try{
+      const s=await (await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({질문:q,방식:(document.querySelector('input[name=mode]:checked')||{}).value})})).json();
+      if(!s.작업)throw new Error(s.사유||'시작 실패');
+      let j;do{await new Promise(r=>setTimeout(r,1500));j=await (await fetch('/api/job/'+s.작업)).json()}while(j.상태==='진행');
+      if(j.상태!=='완료')throw new Error(j.사유||'실행 실패');
+      Object.assign(D.판결,j.판결);D.사건.unshift(j.사건);renderList();show(j.사건.id);$('askq').value='';$('askm').textContent=`끝남, ${Math.round((Date.now()-t0)/1000)}초`;
+    }catch(err){$('askm').textContent='실행 실패: '+err.message}
+    clearInterval(tick);$('askb').disabled=false;};
+}
+live();
+const fromHash=()=>{const h=location.hash.slice(1).toUpperCase();show(D.사건.some(c=>c.id===h)?h:D.사건[0]?.id)};
+window.addEventListener('hashchange',fromHash);fromHash();
+}
+
+</script>
+</body>
+</html>
