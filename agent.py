@@ -111,6 +111,9 @@ def filter_facts(question, facts):
     return out
 
 
+SCOPES = ("재산분할", "이혼", "가사 기타", "범위 밖")
+
+
 class Agent:
     def __init__(self):
         self.store = verify.load_store()
@@ -193,30 +196,58 @@ class Agent:
 
     def run(self, question, k=5, min_score=14.0, feedback=None, mode=None):
         mode = mode or os.environ.get("MODE", "검색")
+        if mode == "랭그래프" and feedback is None:
+            # 랭그래프 방식은 범위 나누기부터 변호사 확인까지 전체를 그래프로 돈다
+            import pipeline_lg
+            return pipeline_lg.run(self, question)
+        question, log, plan = self.front(question)
+        if "결과" in log:
+            return log
+        return self.back(question, log, plan, k, min_score, feedback, mode)
+
+    def decompose(self, question, tries=0):
+        plan = claude(DECOMPOSE, question, 1500 if tries == 0 else 2500, "분해")
+        # 모델이 기한, 처지를 글자로 돌려줄 때가 있다(26회차 C07에서 한 번). 칸 모양만 맞춰 둔다
+        for f in ("기한", "처지"):
+            if f in plan and not isinstance(plan[f], dict):
+                plan[f] = {}
+        if not isinstance(plan.get("쟁점", []), list):
+            plan["쟁점"] = []
+        return plan
+
+    def out_of_scope(self, question, log):
+        log["결과"] = "판단유보"; log["사유"] = "가사 사건이 아님"
+        log["넘김"] = claude(HANDOFF, question, 600, "분해")
+        return log
+
+    def other_family(self, question, plan, log):
+        log["결과"] = "판단유보"; log["사유"] = "가사 영역이지만 저장한 재산분할, 이혼 판례에 근거 없음. 법령 확인 필요"
+        dl = plan.get("기한") or {}
+        if dl.get("종류") in DEADLINES:
+            law, text, base = DEADLINES[dl["종류"]]
+            log["고정 안내"] = f"{law}: {text} 기준일은 {base}."
+        log["넘김"] = claude(HANDOFF, question, 600, "분해")
+        return log
+
+    def front(self, question):
         # 개인정보는 외부 API로 보내기 전에 가린다. 원래 값은 기록에도 남기지 않는다
         question, hidden = mask.mask(question)
         log = {"질문": question}
         if hidden:
             log["가린 정보"] = hidden
-        plan = claude(DECOMPOSE, question, 1500, "분해")
-        if plan.get("범위") not in ("재산분할", "이혼", "가사 기타", "범위 밖"):
-            plan = claude(DECOMPOSE, question, 2500, "분해")
+        plan = self.decompose(question)
+        if plan.get("범위") not in SCOPES:
+            plan = self.decompose(question, 1)
         log["쟁점분해"] = plan
-        if plan.get("범위") not in ("재산분할", "이혼", "가사 기타", "범위 밖"):
+        if plan.get("범위") not in SCOPES:
             log["결과"] = "판단유보"; log["사유"] = "쟁점 분해 실패. 다시 실행 필요"
-            return log
-        if plan.get("범위") == "범위 밖":
-            log["결과"] = "판단유보"; log["사유"] = "가사 사건이 아님"
-            log["넘김"] = claude(HANDOFF, question, 600, "분해")
-            return log
-        if plan.get("범위") == "가사 기타":
-            log["결과"] = "판단유보"; log["사유"] = "가사 영역이지만 저장한 재산분할, 이혼 판례에 근거 없음. 법령 확인 필요"
-            dl = plan.get("기한") or {}
-            if dl.get("종류") in DEADLINES:
-                law, text, base = DEADLINES[dl["종류"]]
-                log["고정 안내"] = f"{law}: {text} 기준일은 {base}."
-            log["넘김"] = claude(HANDOFF, question, 600, "분해")
-            return log
+        elif plan.get("범위") == "범위 밖":
+            self.out_of_scope(question, log)
+        elif plan.get("범위") == "가사 기타":
+            self.other_family(question, plan, log)
+        return question, log, plan
+
+    def back(self, question, log, plan, k=5, min_score=14.0, feedback=None, mode="검색"):
         dl = plan.get("기한") or {}
         kind = dl.get("종류")
         if kind in DEADLINES:

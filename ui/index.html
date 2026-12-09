@@ -39,6 +39,7 @@ button{font:inherit;color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #ask[hidden]{display:none}
 .modes{display:flex;gap:14px;font-size:14px;color:var(--mute)}.modes label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.appr{display:flex;gap:8px;align-items:center;margin:28px 0 8px}.appr input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--rule);border-radius:6px}
 .mode{display:inline-block;margin-left:8px;font-size:12px;color:var(--mute);border:1px solid var(--rule);border-radius:999px;padding:2px 8px;vertical-align:middle}
 ol.trace{margin:8px 0 4px;padding-left:22px;font-size:14px;color:var(--mute);display:grid;gap:4px}ol.trace b{color:var(--ink);font-weight:600}
 #ask{padding:0 4px 12px;margin-bottom:8px;border-bottom:1px solid var(--rule);display:grid;gap:8px}
@@ -54,7 +55,7 @@ ol.trace{margin:8px 0 4px;padding-left:22px;font-size:14px;color:var(--mute);dis
 <div class="app" id="app">
 <nav class="rail" id="rail" aria-label="사건 목록">
   <div class="brand">판례 대조</div>
-  <form id="ask" hidden><label for="askq" class="sr">새 질문</label><textarea id="askq" rows="3" maxlength="600" placeholder="의뢰인 질문을 붙여 넣으세요"></textarea><div class="modes" role="radiogroup" aria-label="방식"><label><input type="radio" name="mode" value="검색" checked> 검색</label><label><input type="radio" name="mode" value="에이전트"> 에이전트</label></div><button class="btn" id="askb">검토 시작</button><div class="askm" id="askm" aria-live="polite"></div></form>
+  <form id="ask" hidden><label for="askq" class="sr">새 질문</label><textarea id="askq" rows="3" maxlength="600" placeholder="의뢰인 질문을 붙여 넣으세요"></textarea><div class="modes" role="radiogroup" aria-label="방식"><label><input type="radio" name="mode" value="검색" checked> 검색</label><label><input type="radio" name="mode" value="에이전트"> 에이전트</label><label><input type="radio" name="mode" value="랭그래프"> LangGraph</label></div><button class="btn" id="askb">검토 시작</button><div class="askm" id="askm" aria-live="polite"></div></form>
   <div id="cases"></div>
   <div class="src" id="src"></div>
 </nav>
@@ -256,7 +257,7 @@ function caseView(c){
   const steps=hidN?[`개인정보 ${hidN}건 가림(${Object.keys(hid).join(', ')})`]:[];
   steps.push(
    `쟁점 ${c.쟁점분해?.쟁점?.length||1}개로 나눔`,
-   c.방식==='에이전트'?`에이전트가 도구를 ${(c['에이전트 단계']||[]).length}번 써서 판결 ${(c.후보||[]).length}건 고름`:`저장 판례 ${D['저장 판례 수']}건에서 ${c.방식==='글자'?'글자 검색으로':'글자 검색과 벡터 검색으로'} 후보 ${(c.후보||[]).length}건`,
+   c.방식==='에이전트'||c.방식==='랭그래프'?`에이전트가 도구를 ${(c['에이전트 단계']||[]).length}번 써서 판결 ${(c.후보||[]).length}건 고름`:`저장 판례 ${D['저장 판례 수']}건에서 ${c.방식==='글자'?'글자 검색으로':'글자 검색과 벡터 검색으로'} 후보 ${(c.후보||[]).length}건`,
    `초안 선택지 ${(c.선택지||[]).length+dropped.length}개`,
    `인용 ${c['초안 인용 수']??0}건 원문 대조, 막은 인용 ${blocked.length}건`);
   if(oldv.length)steps.push(`변경 판례 ${new Set(oldv.map(v=>v['변경한 판결'])).size}건과 대조, 옛 법리 따른 문장 ${oldv.filter(v=>v.확인).length}건`);
@@ -281,12 +282,13 @@ function caseView(c){
   </ul></details>`:'';
   const unans=c['답하지 못한 하위 질문']||[];
   const fs=(c['확인할 사실']&&c['확인할 사실'].length)?c['확인할 사실']:facts(c);
-  return `<span class="state">${rt?'시험 초안':'초안. 책임변호사 확인 전'}</span>${c.방식&&!rt?`<span class="mode">${c.방식==='에이전트'?'에이전트 방식':'검색 방식'}</span>`:''}<h1>${tx(c.질문)}</h1>
+  return `<span class="state">${rt?'시험 초안':c.상태==='책임변호사 승인'?'책임변호사 승인':c.상태==='책임변호사 반려'?'책임변호사 반려':'초안. 책임변호사 확인 전'}</span>${c.방식&&!rt?`<span class="mode">${{에이전트:'에이전트 방식',랭그래프:'LangGraph 방식'}[c.방식]||'검색 방식'}</span>`:''}<h1>${tx(c.질문)}</h1>
+  ${c['반려 사유']?`<p class="why">반려 사유: ${tx(c['반려 사유'])}</p>`:''}${c['그래프 경로']?`<p class="why">흐름: ${c['그래프 경로'].map(esc).join(' → ')}</p>`:''}
   <details class="steps"><summary>검토 ${steps.length}단계</summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
   ${traceHtml}${rtHtml}${warn}${dk?deadlineBox(dk):''}<div>${opts}</div>
   ${caughtHtml}
   ${unans.length?`<details class="more"><summary>판례만으로 답하지 못한 부분 ${unans.length}개</summary><ul>${unans.map(d=>`<li>${tx(d)}</li>`).join('')}</ul></details>`:''}
-  ${fs.length?`<section class="sec"><h2>의뢰인에게 확인할 사실 <span id="cnt">0/${fs.length}</span></h2><ul class="chk" id="chk">${fs.slice(0,6).map(li).join('')}${fs.length>6?`<li><details class="more"><summary>나머지 ${fs.length-6}개</summary><ul class="chk">${fs.slice(6).map(li).join('')}</ul></details></li>`:''}</ul><div style="margin-top:12px"><button class="btn" id="copy">목록 복사</button></div></section>`:''}`;
+  ${fs.length?`<section class="sec"><h2>의뢰인에게 확인할 사실 <span id="cnt">0/${fs.length}</span></h2><ul class="chk" id="chk">${fs.slice(0,6).map(li).join('')}${fs.length>6?`<li><details class="more"><summary>나머지 ${fs.length-6}개</summary><ul class="chk">${fs.slice(6).map(li).join('')}</ul></details></li>`:''}</ul><div style="margin-top:12px"><button class="btn" id="copy">목록 복사</button></div></section>`:''}${c._job?`<div class="appr sec"><button class="btn" data-d="승인">승인</button><input id="memo" maxlength="300" placeholder="반려 사유" aria-label="반려 사유"><button class="btn" data-d="반려">반려</button></div>`:''}`;
 }
 
 function highlight(text,ranges){
@@ -330,7 +332,7 @@ function show(id){
   window.scrollTo(0,0);
 }
 
-const status=c=>(c.방식==='에이전트'?'에이전트, ':'')+(c['적대 시험']?`시험: 심은 오류 ${c['적대 시험'].표.filter(x=>x['심은 오류'].startsWith('없음')===false).length}개 중 ${c['적대 시험'].표.filter(x=>x.결과!=='통과'&&!x['심은 오류'].startsWith('없음')).length}개 막음`:c.결과==='판단유보'?(c.넘김?.분야?`${c.넘김.분야} 담당으로 넘김`:KIND[c.쟁점분해?.기한?.종류]?'기한만 안내':'다루지 않음'):`선택지 ${(c.선택지||[]).length}개${(c['내린 선택지']||[]).length?`, 내린 선택지 ${c['내린 선택지'].length}`:''}`);
+const status=c=>(c.방식==='에이전트'?'에이전트, ':c.방식==='랭그래프'?'LangGraph, ':'')+(c.상태==='책임변호사 승인'?'승인, ':c.상태==='책임변호사 반려'?'반려, ':'')+(c['적대 시험']?`시험: 심은 오류 ${c['적대 시험'].표.filter(x=>x['심은 오류'].startsWith('없음')===false).length}개 중 ${c['적대 시험'].표.filter(x=>x.결과!=='통과'&&!x['심은 오류'].startsWith('없음')).length}개 막음`:c.결과==='판단유보'?(c.넘김?.분야?`${c.넘김.분야} 담당으로 넘김`:KIND[c.쟁점분해?.기한?.종류]?'기한만 안내':'다루지 않음'):`선택지 ${(c.선택지||[]).length}개${(c['내린 선택지']||[]).length?`, 내린 선택지 ${c['내린 선택지'].length}`:''}`);
 renderList();
 $('src').textContent=`판례 ${D['저장 판례 수']}건, 법제처 공동활용 API. 인용은 코드로 원문 대조, 뒷받침과 신분은 모델 판정. 공휴일 2026~2028 반영(2028은 계산값).`;
 $('cases').onclick=e=>{const b=e.target.closest('.case');if(b)show(b.dataset.id)};
@@ -351,11 +353,14 @@ async function live(){
       if(!s.작업)throw new Error(s.사유||'시작 실패');
       let j;do{await new Promise(r=>setTimeout(r,1500));j=await (await fetch('/api/job/'+s.작업)).json()}while(j.상태==='진행');
       if(j.상태!=='완료')throw new Error(j.사유||'실행 실패');
-      Object.assign(D.판결,j.판결);D.사건.unshift(j.사건);renderList();show(j.사건.id);$('askq').value='';$('askm').textContent=`끝남, ${Math.round((Date.now()-t0)/1000)}초`;
+      if(j['승인 대기'])j.사건._job=s.작업;Object.assign(D.판결,j.판결);D.사건.unshift(j.사건);renderList();show(j.사건.id);$('askq').value='';$('askm').textContent=`끝남, ${Math.round((Date.now()-t0)/1000)}초`;
     }catch(err){$('askm').textContent='실행 실패: '+err.message}
     clearInterval(tick);$('askb').disabled=false;};
 }
 live();
+$('col').addEventListener('click',async e=>{const b=e.target.closest('.appr .btn');if(!b)return;const c=D.사건.find(x=>x._job&&x.id===state.id);if(!c)return;
+  b.disabled=true;try{const j=await (await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({작업:c._job,결정:b.dataset.d,메모:($('memo')||{}).value||''})})).json();
+  if(!j.사건)throw new Error(j.사유||'실패');Object.assign(D.판결,j.판결);D.사건[D.사건.indexOf(c)]=j.사건;renderList();show(j.사건.id)}catch(err){b.disabled=false;$("askm").textContent="승인 처리 실패: "+err.message}});
 const fromHash=()=>{const h=location.hash.slice(1).toUpperCase();show(D.사건.some(c=>c.id===h)?h:D.사건[0]?.id)};
 window.addEventListener('hashchange',fromHash);fromHash();
 }
