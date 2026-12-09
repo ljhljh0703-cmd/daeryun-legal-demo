@@ -3,3 +3,5 @@ onnxruntime
 tokenizers
 langgraph
 langchain-anthropic
+# 로컬 범위 나누기 시험만(local_route.py)
+# llama-cpp-python

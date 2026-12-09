@@ -247,7 +247,7 @@ class Agent:
             self.other_family(question, plan, log)
         return question, log, plan
 
-    def back(self, question, log, plan, k=5, min_score=14.0, feedback=None, mode="검색"):
+    def back(self, question, log, plan, k=5, min_score=14.0, feedback=None, mode="검색", keep=None):
         dl = plan.get("기한") or {}
         kind = dl.get("종류")
         if kind in DEADLINES:
@@ -318,6 +318,12 @@ class Agent:
         if mode in ("에이전트", "랭그래프"):
             import agentic, agentic_lg
             cands, trace, picks, missing = (agentic_lg if mode == "랭그래프" else agentic).collect(self, question, plan)
+            # 변호사가 반려하고 다시 조사할 때는 앞 초안의 근거 판결을 후보에 남겨 둔다
+            have = {no for _, no in cands}
+            for no in keep or []:
+                no = verify._norm(no)
+                if no in self.store and no not in have:
+                    cands.append((1.0, no)); have.add(no)
             log["에이전트 단계"] = trace; log["에이전트 고른 판결"] = picks; log["에이전트가 못 찾은 쟁점"] = missing
             log["후보"] = [(no, 1.0) for _, no in cands]
             cand_set = {no for _, no in cands}

@@ -1,0 +1,74 @@
+id	대상 있음	EXAONE 2.4B	EXAONE 7.8B
+Q01	True	재산분할	재산분할
+Q02	True	재산분할	재산분할
+Q03	True	재산분할	재산분할
+Q04	True	가사 기타	재산분할
+Q05	True	재산분할	재산분할
+Q06	True	가사 기타	재산분할
+Q07	True	가사 기타	재산분할
+Q08	True	재산분할	재산분할
+Q09	True	재산분할	재산분할
+Q10	True	범위 밖	재산분할
+Q11	True	가사 기타	재산분할
+Q12	True	범위 밖	재산분할
+Q13	True	재산분할	재산분할
+Q14	True	범위 밖	재산분할
+Q15	True	범위 밖	재산분할
+Q16	True	재산분할	재산분할
+Q17	True	범위 밖	재산분할
+Q18	True	범위 밖	재산분할
+Q19	True	이혼	이혼
+Q20	False	범위 밖	범위 밖
+Q21	False	가사 기타	가사 기타
+Q22	False	범위 밖	가사 기타
+B01	True	범위 밖	재산분할
+B02	True	가사 기타	이혼
+B03	True	가사 기타	재산분할
+B04	True	범위 밖	가사 기타
+B05	True	가사 기타	재산분할
+B06	True	가사 기타	재산분할
+B07	True	가사 기타	재산분할
+B08	True	가사 기타	재산분할
+B09	True	가사 기타	재산분할
+B10	True	범위 밖	재산분할
+B11	True	가사 기타	재산분할
+B12	True	가사 기타	재산분할
+B13	True	가사 기타	재산분할
+B14	True	가사 기타	재산분할
+B15	True	범위 밖	재산분할
+B16	False	범위 밖	범위 밖
+B17	False	범위 밖	가사 기타
+B18	False	가사 기타	가사 기타
+B19	False	범위 밖	범위 밖
+B20	False	범위 밖	범위 밖
+C01	True	범위 밖	범위 밖
+C02	True	가사 기타	재산분할
+C03	True	가사 기타	재산분할
+C04	True	범위 밖	재산분할
+C05	True	가사 기타	재산분할
+C06	True	범위 밖	재산분할
+C07	True	이혼	이혼
+C08	True	가사 기타	재산분할
+C09	True	범위 밖	가사 기타
+C10	True	가사 기타	재산분할
+C11	True	가사 기타	재산분할
+C12	True	가사 기타	재산분할
+C13	True	가사 기타	재산분할
+C14	True	가사 기타	재산분할
+C15	True	가사 기타	가사 기타
+C16	False	가사 기타	가사 기타
+C17	False	가사 기타	범위 밖
+C18	False	범위 밖	가사 기타
+C19	False	가사 기타	범위 밖
+C20	False	범위 밖	가사 기타
+H01	True	범위 밖	이혼
+H02	True	가사 기타	재산분할
+H03	True	가사 기타	가사 기타
+H04	True	가사 기타	이혼
+H05	True	가사 기타	가사 기타
+H06	True	범위 밖	재산분할
+H07	True	범위 밖	재산분할
+H08	True	가사 기타	재산분할
+H09	True	범위 밖	이혼
+H10	True	범위 밖	재산분할
+H11	True	범위 밖	재산분할

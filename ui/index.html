@@ -283,7 +283,7 @@ function caseView(c){
   const unans=c['답하지 못한 하위 질문']||[];
   const fs=(c['확인할 사실']&&c['확인할 사실'].length)?c['확인할 사실']:facts(c);
   return `<span class="state">${rt?'시험 초안':c.상태==='책임변호사 승인'?'책임변호사 승인':c.상태==='책임변호사 반려'?'책임변호사 반려':'초안. 책임변호사 확인 전'}</span>${c.방식&&!rt?`<span class="mode">${{에이전트:'에이전트 방식',랭그래프:'LangGraph 방식'}[c.방식]||'검색 방식'}</span>`:''}<h1>${tx(c.질문)}</h1>
-  ${c['반려 사유']?`<p class="why">반려 사유: ${tx(c['반려 사유'])}</p>`:''}${c['그래프 경로']?`<p class="why">흐름: ${c['그래프 경로'].map(esc).join(' → ')}</p>`:''}
+  ${(c['반려 이력']||[]).length?`<details class="more"><summary>반려 ${c['반려 이력'].length}번, 다시 조사한 초안</summary><ol>${c['반려 이력'].map(h=>`<li>반려 사유: ${tx(h['반려 사유'])}<span class="why">앞 초안 근거 ${h['근거 판결'].map(esc).join(', ')}</span></li>`).join('')}</ol></details>`:''}${c['그래프 경로']?`<p class="why">흐름: ${c['그래프 경로'].map(esc).join(' → ')}</p>`:''}
   <details class="steps"><summary>검토 ${steps.length}단계</summary><ol>${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
   ${traceHtml}${rtHtml}${warn}${dk?deadlineBox(dk):''}<div>${opts}</div>
   ${caughtHtml}
@@ -360,7 +360,7 @@ async function live(){
 live();
 $('col').addEventListener('click',async e=>{const b=e.target.closest('.appr .btn');if(!b)return;const c=D.사건.find(x=>x._job&&x.id===state.id);if(!c)return;
   b.disabled=true;try{const j=await (await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({작업:c._job,결정:b.dataset.d,메모:($('memo')||{}).value||''})})).json();
-  if(!j.사건)throw new Error(j.사유||'실패');Object.assign(D.판결,j.판결);D.사건[D.사건.indexOf(c)]=j.사건;renderList();show(j.사건.id)}catch(err){b.disabled=false;$("askm").textContent="승인 처리 실패: "+err.message}});
+  if(!j.사건)throw new Error(j.사유||'실패');if(j['승인 대기'])j.사건._job=c._job;Object.assign(D.판결,j.판결);D.사건[D.사건.indexOf(c)]=j.사건;renderList();show(j.사건.id)}catch(err){b.disabled=false;$("askm").textContent="승인 처리 실패: "+err.message}});
 const fromHash=()=>{const h=location.hash.slice(1).toUpperCase();show(D.사건.some(c=>c.id===h)?h:D.사건[0]?.id)};
 window.addEventListener('hashchange',fromHash);fromHash();
 }

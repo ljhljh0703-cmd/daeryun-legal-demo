@@ -69,7 +69,7 @@ class H(SimpleHTTPRequestHandler):
             r = pipeline_lg.resume(AG, jid, d, (body.get("메모") or "")[:300])
         r["id"] = "L" + jid[:6]
         case, cited = payload.case_view(r, "Sonnet")
-        JOBS[jid] = {"상태": "완료", "사건": case, "판결": payload.docs_for(cited, AG.store, IDS)}
+        JOBS[jid] = {"상태": "완료", "사건": case, "판결": payload.docs_for(cited, AG.store, IDS), "승인 대기": bool(r.get("승인 대기"))}
         self._json(JOBS[jid])
 
     def do_GET(self):
