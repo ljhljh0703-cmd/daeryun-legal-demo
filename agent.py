@@ -264,7 +264,7 @@ class Agent:
         log["검색 풀"] = [no for _, no in pool]
         # 검색 2: 판시사항을 읽고 질문 쟁점에 맞는 판결을 고른다(Haiku). 고른 것이 풀 밖이면 버린다
         cands = pool[:k]
-        if len(pool) > k and mode != "에이전트":
+        if len(pool) > k and mode not in ("에이전트", "랭그래프"):
             rr = claude(RERANK, json.dumps({"질문": question, "쟁점": [{"쟁점": i.get("쟁점", ""), "판시사항식": i.get("판시사항식", "")} for i in plan.get("쟁점", [])],
                                             "후보": [{"사건번호": no, "판시사항": re.sub(r"<[^>]+>|\s+", " ", self.store[no].get("판시사항") or "")[:300]} for _, no in pool]},
                                            ensure_ascii=False), 400, "판정")
@@ -284,9 +284,9 @@ class Agent:
         log["주의판례"] = [{"사건번호": no, "변경한 판결": self.over_keys[no]} for _, no in caution
                          if cand_set & set(self.over_keys[no])]
         log["방식"] = mode
-        if mode == "에이전트":
-            import agentic
-            cands, trace, picks, missing = agentic.collect(self, question, plan)
+        if mode in ("에이전트", "랭그래프"):
+            import agentic, agentic_lg
+            cands, trace, picks, missing = (agentic_lg if mode == "랭그래프" else agentic).collect(self, question, plan)
             log["에이전트 단계"] = trace; log["에이전트 고른 판결"] = picks; log["에이전트가 못 찾은 쟁점"] = missing
             log["후보"] = [(no, 1.0) for _, no in cands]
             cand_set = {no for _, no in cands}

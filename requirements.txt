@@ -1,3 +1,5 @@
 numpy
 onnxruntime
 tokenizers
+langgraph
+langchain-anthropic
